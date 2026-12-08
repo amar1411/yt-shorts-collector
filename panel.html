@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>YT Shorts Collector</title>
+<style>
+  :root {
+    --bg: #e9edf2; --card: #ffffff; --ink: #18212d; --muted: #5d6b7c; --line: #d3dae3;
+    --go: #1c7c54; --stop: #c8322a; --link: #1d5fb8; --warn: #9a5b00;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--ink); font: 13px/1.45 "Segoe UI", Roboto, Arial, sans-serif; min-width: 320px; padding: 10px; }
+  button { font: inherit; cursor: pointer; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 6px; padding: 6px 10px; }
+  button:hover { border-color: #9aa8b9; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+  .bar { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .bar h1 { font-size: 15px; font-weight: 700; flex: 1; }
+  #runBtn { background: var(--go); color: #fff; border-color: var(--go); font-weight: 700; padding: 8px 18px; }
+  #runBtn.running { background: var(--stop); border-color: var(--stop); }
+  .status { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
+  #statusLine { font-weight: 600; }
+  #statLine, #rejLine { color: var(--muted); font-size: 12px; margin-top: 2px; word-break: break-word; }
+  .stage { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 8px; }
+  .phone { width: 190px; height: 338px; flex: none; background: #000; border-radius: 10px; overflow: hidden; position: relative; }
+  .phone img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .phone .empty { color: #9fb0c3; font-size: 12px; padding: 16px; text-align: center; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  .side { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .side .now { font-weight: 600; word-break: break-word; }
+  .side .ch { color: var(--muted); font-size: 12px; }
+  .side label { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 12px; }
+  .keep { color: var(--go); border-color: #9ccbb4; font-weight: 600; }
+  .item.kept { border-color: var(--go); background: #f1faf5; }
+  .keepbtn.on { background: var(--go); color: #fff; border-color: var(--go); }
+  .danger { color: var(--stop); border-color: #e3b2ae; }
+  .tools { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  details { background: var(--card); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; }
+  summary { padding: 8px 10px; font-weight: 600; cursor: pointer; }
+  .inner { padding: 4px 10px 10px; display: grid; gap: 8px; }
+  .inner label { display: grid; gap: 3px; color: var(--muted); font-size: 12px; }
+  input[type=text] { width: 100%; font: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 6px; color: var(--ink); background: #fff; }
+  textarea, input[type=number] { width: 100%; font: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 6px; color: var(--ink); background: #fff; }
+  textarea { min-height: 70px; resize: vertical; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .chk { display: flex !important; grid-template-columns: none; align-items: center; gap: 6px; }
+  .note { font-size: 12px; color: var(--warn); }
+  #dupBox { display: none; background: #fff7e6; border: 1px solid #ecc979; border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
+  #dupBox.show { display: block; }
+  #dupBox ul { margin: 6px 0 8px 16px; font-size: 12px; }
+  .listhead { display: flex; justify-content: space-between; align-items: baseline; margin: 4px 2px 6px; font-weight: 600; }
+  #list { display: grid; gap: 6px; }
+  .item { display: grid; grid-template-columns: 54px 1fr auto; gap: 8px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 6px; }
+  .item.active { border-color: var(--link); box-shadow: 0 0 0 1px var(--link); }
+  .item img { width: 54px; height: 72px; object-fit: cover; border-radius: 5px; background: #cfd6df; cursor: pointer; }
+  .item .t { font-weight: 600; font-size: 12.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+  .item .c { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .item .acts { display: flex; flex-direction: column; gap: 4px; }
+  .item .acts button { padding: 3px 8px; font-size: 12px; }
+  .empty-list { color: var(--muted); text-align: center; padding: 18px 8px; }
+  #toast { position: fixed; left: 10px; right: 10px; bottom: 10px; background: #18212d; color: #fff; padding: 8px 12px; border-radius: 8px; display: none; z-index: 5; }
+  @media (prefers-reduced-motion: no-preference) { button { transition: border-color .12s; } }
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <h1>YT Shorts Collector</h1>
+  <button id="restartBtn" title="Purani list saaf karke naye links dhoondho">Restart</button>
+  <button id="runBtn">Start</button>
+</div>
+
+<div class="status">
+  <label for="keywords" style="font-weight:600">Aapke keywords (har line mein ek)</label>
+  <textarea id="keywords" placeholder="har line mein ek keyword likho, jaise:&#10;cat funny&#10;बिल्ली वीडियो&#10;猫 動画" style="margin-top:6px"></textarea>
+  <label for="mustWords" style="font-weight:600;display:block;margin-top:10px">Ye shabd video mein ZAROOR hone chahiye (title / tags / description)</label>
+  <textarea id="mustWords" placeholder="subject name (optional)" style="margin-top:6px;min-height:50px"></textarea>
+  <div style="font-size:12px;color:var(--muted);margin-top:4px">Optional. Ye shabd na ho to video seedha reject (khaali chhodo to ye check band). Poore shabd match hote hain, adhoore nahi.</div>
+  <div style="font-size:12px;color:var(--muted);margin-top:8px">Tool inhi keywords se search karega. Keywords kisi bhi language mein likh sakte ho (Hindi, English, 日本語, العربية, Русский...). Ek line ke zyadatar words video ke title ya tags mein hone chahiye.</div>
+</div>
+
+<div class="status" aria-live="polite">
+  <div id="statusLine">Ready. Start dabao.</div>
+  <div id="statLine"></div>
+  <div id="rejLine"></div>
+</div>
+
+<div class="stage">
+  <div class="phone">
+    <div class="empty" id="phoneEmpty">Pehla short milte hi isi tab mein chalega (jis tab par aap ho).</div>
+    <img id="thumb" alt="" hidden>
+  </div>
+  <div class="side">
+    <div class="now" id="nowTitle">-</div>
+    <div class="ch" id="nowChan"></div>
+    <label><input type="checkbox" id="follow" checked> Naya short aate hi khud chalao</label>
+    <button id="keepNow" class="keep">Isse pasand karo</button>
+    <button id="removeNow" class="danger">Isse hatao</button>
+    <button id="openNow">YouTube par kholo</button>
+  </div>
+</div>
+
+<div class="tools">
+  <button id="dupBtn">Duplicate Finder</button>
+  <button id="syncBtn" class="keep">Excel download karo</button>
+  <button id="copyBtn">Links copy</button>
+</div>
+
+<div id="outBox" hidden>
+  <div class="listhead"><span>Collected links</span><span id="outCount"></span></div>
+  <textarea id="outText" readonly rows="8"></textarea>
+  <div class="tools" style="margin-top:6px">
+    <button id="outCopy" class="keep">Copy</button>
+    <button id="outDl">.txt download</button>
+    <button id="outClose">Band karo</button>
+  </div>
+</div>
+
+<div id="dupBox">
+  <div id="dupText"></div>
+  <ul id="dupList"></ul>
+  <button id="dupFix" class="danger">Duplicates hatao</button>
+  <button id="dupClose">Band karo</button>
+</div>
+
+<details>
+  <summary>Settings</summary>
+  <div class="inner">
+    <div class="row2">
+      <label>Ek channel se max (8 se zyada nahi)
+        <input type="number" id="maxPerChannel" min="1" max="8">
+      </label>
+      <label>Channel kam se kam kitne mahine purana
+        <input type="number" id="minAgeMonths" min="0" max="120">
+      </label>
+    </div>
+    <label>Channel cooldown (din): ek channel se links lene ke itne din baad hi dobara lenge. 0 = band
+      <input type="number" id="cooldownDays" min="0" max="365" step="1">
+    </label>
+    <label class="chk"><input type="checkbox" id="multiLang"> Har language ke keywords chalao: dusri languages ke AI shabd bhi pehchano (Hindi, Spanish, Japanese, Arabic, Russian...)</label>
+    <label class="chk"><input type="checkbox" id="fastMode"> Tez mode: pehle sirf title se keyword check karo (bahut tez, par sirf tags mein keyword wale short chhoot sakte hain)</label>
+    <label>Speed: ek saath kitne shorts check hon (1 se 12; zyada karoge to YouTube rok sakta hai)
+      <input type="number" id="concurrency" min="1" max="12">
+    </label>
+    <label class="chk"><input type="checkbox" id="onlyKept"> Excel mein sirf wahi shorts jo maine Pasand kiye</label>
+    <label class="chk"><input type="checkbox" id="skipUnknownAge"> Channel ki age pata na chale to skip karo (band rakhna behtar hai)</label>
+        <label>Hashtags (AI hashtag pages; keywords ke saath bhi chalte hain)
+      <textarea id="tags"></textarea>
+    </label>
+    <label>Search queries (sirf tab use hote hain jab keywords khaali ho)
+      <textarea id="queries"></textarea>
+    </label>
+    <label>AI ke nishaan (title / description / tags mein inme se kuch hona chahiye)
+      <textarea id="aiMarkers"></textarea>
+    </label>
+    <label>Block words (mask, etc.)
+      <textarea id="blockWords"></textarea>
+    </label>
+    <label>Official / news / party channels jo NAHI lene (comma ya nayi line se alag). "=" se shuru ho to poora naam match hona chahiye, jaise =channel name
+      <textarea id="chanBlock" style="min-height:110px"></textarea>
+    </label>
+    <label>Speech wali videos skip (title / description ke shabd)
+      <textarea id="speechWords"></textarea>
+    </label>
+    <label>Cartoon-style videos skip (sirf realistic AI chahiye). Dhyan: "animation" likha hoga to wo short skip hoga; chahiye to is list se hata do
+      <textarea id="cartoonWords"></textarea>
+    </label>
+    <label class="chk"><input type="checkbox" id="voiceSkip"> Sirf AI awaaz wali videos skip (AI voice / dub / cover), jab tak video mein chehra AI hone ka saboot na ho</label>
+    <label>Kabhi nahi lene wale Shorts (link ya ID, har line mein ek)
+      <textarea id="neverIds"></textarea>
+    </label>
+    <div>
+      <div id="cdCount" style="font-weight:600"></div>
+      <ul id="cdList" style="margin:4px 0 6px 16px;font-size:12px;max-height:140px;overflow:auto"></ul>
+      <button id="cdClear" class="danger">Channel cooldown history clear karo</button>
+    </div>
+    <button id="saveSettings">Settings save</button>
+    <button id="resetAll" class="danger">Saari list aur history clear karo (cooldown history safe)</button>
+  </div>
+</details>
+
+<div class="listhead"><span>Collected Shorts</span><span id="count">0</span></div>
+<div id="list"></div>
+<div id="toast"></div>
+
+<script src="xlsx.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>
